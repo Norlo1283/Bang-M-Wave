@@ -1,0 +1,63 @@
+# Bang Mono: every push builds the FM-1 package. Download it from the run's page (Actions -> the run -> Artifacts:
+# bang-mono-fwsc) and install it on the FM-1. The toolchain and the SDK come as in release.yml (Dinghy's).
+name: build
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+jobs:
+  fm1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Python packages
+        run: python3 -m pip install Pillow
+
+      - name: Tables (tools/gen_mono_tables.py)
+        run: python3 tools/gen_mono_tables.py
+
+      - name: JieLi toolchain (pkgman.jieliapp.com)
+        run: sh tools/get_toolchain.sh
+
+      - name: JieLi AC79 SDK
+        run: |
+          for i in 1 2 3; do
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            rm -rf ~/fw-AC79_AIoT_SDK
+            sleep 20
+          done
+          test -d ~/fw-AC79_AIoT_SDK
+
+      - name: Build the FM-1 package
+        run: |
+          sh build.sh
+          V=$(git rev-parse --short HEAD)
+          cp build/dinghy.fwsc "build/bang-mono-$V.fwsc"
+          ls -l build/*.fwsc
+
+      - name: The sound and the screen on a computer (tests/bang_measure.txt)
+        run: |
+          mkdir -p build/host
+          cc -O2 -Wall -Wno-unused-function -DDINGHY_HOST -DAPP_VER='"host"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
+             -o build/host/bang firmware/src/dinghy.c
+          build/host/bang build/host/bang tests/bang_measure.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bang-mono-fwsc
+          path: build/bang-mono-*.fwsc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-sound-and-screens
+          path: |
+            build/host/bang.wav
+            build/host/bang-*.ppm

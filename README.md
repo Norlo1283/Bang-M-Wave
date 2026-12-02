@@ -1,3 +1,17 @@
+# Bang Mono for the M-Vave FM-1
+
+A generative mono synth for the FM-1, after the MonoSynth in Ned Rush's *Host*: wavetable + FM, a 2D filter, four
+sequencers, a mod matrix, two LFOs, delay and reverb with Wild and Chaos modes, and Bang, a button that rolls new
+patterns and sounds inside musical limits. Built on [Dinghy](https://github.com/zvenson/dinghy) (GPL-3.0), so this is
+GPL-3.0 too.
+
+**Status: step 1, the measuring build.** One voice (`firmware/src/mono.h`, the browser prototype in integers), a
+built-in pattern, and a CPU meter. PRESETS runs 1..8 copies of the voice to see how many fit.
+
+Every push builds the package on GitHub: *Actions* -> the latest run -> *Artifacts* -> `bang-mono-fwsc`.
+
+---
+
 <p align="center"><img src="assets/logo.svg" width="96" alt="Dinghy"></p>
 
 # Dinghy

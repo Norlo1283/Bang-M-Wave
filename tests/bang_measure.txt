@@ -1,0 +1,16 @@
+# Bang Mono, measuring build: the pattern, the knobs, then 8 copies, then the keys
+100 btn 12
+1500 shot
+2000 enc 2 6
+2600 enc 3 -6
+3200 enc 4 10
+3800 enc 5 8
+4400 enc 2 -4
+5000 shot
+6000 enc 6 7
+7000 shot
+8000 btn 12
+8200 keys 0x80
+8700 keys 0x880
+9200 keys 0
+9800 end
