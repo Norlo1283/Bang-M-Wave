@@ -1,14 +1,28 @@
-# Bang Mono for the M-Vave FM-1
+# Bang for the M-Vave FM-1
 
-A generative mono synth for the FM-1, after the MonoSynth in Ned Rush's *Host*: wavetable + FM, a 2D filter, four
-sequencers, a mod matrix, two LFOs, delay and reverb with Wild and Chaos modes, and Bang, a button that rolls new
-patterns and sounds inside musical limits. Built on [Dinghy](https://github.com/zvenson/dinghy) (GPL-3.0), so this is
-GPL-3.0 too.
+Generative synths for the FM-1, after the MonoSynth and the PolySynth in Ned Rush's *Host*. Built on
+[Dinghy](https://github.com/zvenson/dinghy) (GPL-3.0), so this is GPL-3.0 too.
 
-**Status: step 1, the measuring build.** One voice (`firmware/src/mono.h`, the browser prototype in integers), a
-built-in pattern, and a CPU meter. PRESETS runs 1..8 copies of the voice to see how many fit.
+**Status: Bang Poly, first test build.** Chord progressions in a scale, a 16-step rhythm (velocity = chance), Block /
+Strum / Arp / Zufall, a wavetable + FM voice (3..6 voices), delay and hall (Normal / Wild), Bang and 8 steps back,
+6 factory presets and 8 of your own. The screen shows the CPU load of the audio interrupt: please report it.
 
-Every push builds the package on GitHub: *Actions* -> the latest run -> *Artifacts* -> `bang-mono-fwsc`.
+- Engine: `firmware/src/poly.h`, the app and its pages: `firmware/src/dinghy.c`
+- The FM-1 in a browser: `web/build.sh` compiles the same app to WebAssembly (`web/emulator-built.html`)
+- The earlier Mono measuring build: `firmware/apps/mono_measure.c`
+
+Every push builds on GitHub: *Actions* -> the latest run -> *Artifacts* -> `bang-poly-fwsc` (the package) and
+`browser-emulator` (the page).
+
+| Control | Bang Poly |
+|---|---|
+| PLAY | start / stop |
+| REC | Bang |
+| SEL | back (before the last Bang) |
+| HOME ARP SEQ EDIT ENV LFO FX GLO | pages; again: next part |
+| K1..K4 | the four values on the screen |
+| SELECT / ALGORITHM | cursor and chord (AKKORDE), step and value (RHYTHMUS), else Cutoff / Position |
+| PRESETS / SAVE | presets |
 
 ---
 

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Bang Poly · FM-1 im Browser</title>
+<meta name="claude:search" content="A browser emulator of the Bang Poly firmware for the M-Vave FM-1 pocket synth: the firmware's own C code compiled to WebAssembly runs here with its 240x240 screen, the 14 buttons, the 7 encoders and the 27 keys with LEDs. A generative chord synth: chord progressions in a scale, a rhythm, block/strum/arp/random playing, wavetable and FM voices, delay and hall, and a Bang button that rolls everything. Dark device look with teal accents.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* A dark device on a darker table: the screen and the encoders on top, the button rows, the keybed. Teal accent as
+   the Bang Poly prototype. One dark look by choice (it is a piece of hardware). */
+:root{
+  --bg:#08090b; --body:#17181b; --body2:#1e2024; --plate:#24262b; --line:#34373e; --ink:#ece9e4; --dim:#9a9da5; --faint:#5f626a;
+  --acc:#40c8b2; --acc-dim:rgba(64,200,178,.28); --acc-deep:#1d5c52; --red:#e8555b;
+  --f-sans:'IBM Plex Sans',system-ui,sans-serif; --f-cond:'Barlow Condensed','IBM Plex Sans',sans-serif; --f-mono:'IBM Plex Mono',ui-monospace,monospace;
+  --pad:clamp(10px,2.4vw,22px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-sans)}
+body{padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left))}
+.wrap{max-width:1060px;margin:0 auto}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:2px 2px 14px}
+h1{font:700 26px/1 var(--f-cond);letter-spacing:.06em;margin:0}
+h1 b{color:var(--acc);font-weight:700}
+header .sub{color:var(--dim);font-size:14px}
+header .st{margin-left:auto;font:500 12px var(--f-mono);color:var(--faint)}
+header .st.on{color:var(--acc)}
+
+.dev{background:linear-gradient(180deg,var(--body2),var(--body));border:1px solid var(--line);border-radius:22px;padding:clamp(12px,2.6vw,26px);
+  box-shadow:0 30px 60px -30px #000,inset 0 1px 0 rgba(255,255,255,.04)}
+.top{display:grid;grid-template-columns:auto 1fr;gap:clamp(14px,3vw,30px);align-items:start}
+.screen{position:relative;width:min(480px,calc(100vw - 2*var(--pad) - 28px));aspect-ratio:1;background:#000;border-radius:10px;border:6px solid #0d0e10;
+  box-shadow:0 0 0 1px var(--line),inset 0 0 0 1px #000}
+.screen canvas{width:100%;height:100%;display:block;image-rendering:pixelated;border-radius:3px}
+.power{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(0,0,0,.72);border:0;color:var(--ink);cursor:pointer;font:inherit;border-radius:3px}
+.power .ring{width:74px;height:74px;border-radius:50%;border:2px solid var(--acc);display:grid;place-items:center;color:var(--acc);transition:transform .15s}
+.power:hover .ring{transform:scale(1.06)}
+.power .ring svg{width:30px;height:30px}
+.power span{font:600 15px var(--f-sans)}
+.power small{color:var(--dim);font-size:12.5px;max-width:300px;text-align:center}
+.power[hidden]{display:none}
+
+.side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.encs{display:flex;gap:clamp(10px,2vw,22px);flex-wrap:wrap;align-items:flex-end}
+.enc{display:flex;flex-direction:column;align-items:center;gap:6px;user-select:none;-webkit-user-select:none;touch-action:none}
+.enc .k{--a:0deg;width:var(--s,58px);height:var(--s,58px);border-radius:50%;cursor:ns-resize;position:relative;
+  background:radial-gradient(circle at 50% 35%,#3a3d44,#1b1c20 70%);border:1px solid #0c0d0f;box-shadow:0 4px 10px -4px #000,inset 0 1px 0 rgba(255,255,255,.08)}
+.enc .k::after{content:"";position:absolute;left:50%;top:7%;width:3px;height:30%;margin-left:-1.5px;border-radius:2px;background:var(--ink);transform-origin:50% 145%;transform:rotate(var(--a))}
+.enc .k:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.enc .k.big{--s:72px}
+.enc .l{font:600 11.5px var(--f-cond);letter-spacing:.09em;color:var(--dim);text-transform:uppercase}
+.enc .r{font:400 11px var(--f-sans);color:var(--faint);margin-top:-5px;text-align:center;min-height:14px}
+.mvol{display:flex;flex-direction:column;align-items:center;gap:6px;margin-left:auto}
+.mvol input{writing-mode:vertical-lr;direction:rtl;height:72px;accent-color:var(--acc)}
+
+.btns{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px 10px}
+.b{display:flex;flex-direction:column;align-items:center;gap:5px;user-select:none;-webkit-user-select:none}
+.b button{width:100%;max-width:62px;height:34px;border-radius:8px;border:1px solid #0c0d0f;background:linear-gradient(180deg,#34373d,#25272c);cursor:pointer;position:relative;
+  box-shadow:0 3px 0 #0b0c0e,inset 0 1px 0 rgba(255,255,255,.07);color:var(--ink);font:600 12px var(--f-cond);letter-spacing:.08em;touch-action:none}
+.b button:active,.b button.down{transform:translateY(2px);box-shadow:0 1px 0 #0b0c0e}
+.b button::before{content:"";position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:#101113}
+.b button.lit::before{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.b button.bang{color:var(--red)}
+.b button.bang.lit::before{background:var(--red);box-shadow:0 0 8px var(--red)}
+.b button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.b .r{font:400 11px/1.1 var(--f-sans);color:var(--dim);text-align:center}
+
+.knobs{display:flex;justify-content:space-between;gap:12px;margin:22px 2px 6px;flex-wrap:wrap}
+.knobs .enc .k{--s:52px}
+
+.kb{position:relative;margin-top:16px;height:clamp(110px,18vw,150px);user-select:none;-webkit-user-select:none;touch-action:none}
+.kb .w,.kb .bk{position:absolute;top:0;border:1px solid #0b0c0e;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:7px;gap:5px}
+.kb .w{height:100%;background:linear-gradient(180deg,#d9d6d0,#efece7);border-radius:0 0 6px 6px;color:#55575d}
+.kb .bk{height:60%;background:linear-gradient(180deg,#1d1e22,#2b2d32);border-radius:0 0 5px 5px;z-index:2;color:#8b8e96}
+.kb .w.on{background:linear-gradient(180deg,#bfe9e1,#9fded2)}
+.kb .bk.on{background:linear-gradient(180deg,#1f6c60,#2a8576)}
+.kb .led{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.25)}
+.kb .bk .led{background:rgba(255,255,255,.08)}
+.kb .glow .led{background:var(--acc-dim);box-shadow:0 0 4px var(--acc-dim)}
+.kb .lit .led{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.kb .pc{font:500 10px var(--f-mono);opacity:.75}
+
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}
+.card{background:var(--body);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font:700 15px var(--f-cond);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;color:var(--acc)}
+.card p{margin:0 0 8px;color:var(--dim);font-size:14px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13.5px}
+.card dt{font:600 12px var(--f-mono);color:var(--ink);white-space:nowrap}
+.card dd{margin:0;color:var(--dim)}
+kbd{font:500 11.5px var(--f-mono);background:var(--plate);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--ink)}
+.foot{color:var(--faint);font-size:12.5px;margin:14px 4px 4px}
+
+@media (max-width:860px){
+  .top{grid-template-columns:1fr}
+  .screen{margin:0 auto}
+  .btns{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 6px}
+  .b .r{font-size:10px}
+}
+@media (max-width:520px){
+  .btns{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .kb .pc{display:none}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>BANG <b>POLY</b></h1>
+    <span class="sub">FM-1 im Browser: die Firmware selbst, als WebAssembly</span>
+    <span class="st" id="st">aus</span>
+  </header>
+
+  <div class="dev">
+    <div class="top">
+      <div class="screen">
+        <canvas id="lcd" width="240" height="240" aria-label="Bildschirm des FM-1"></canvas>
+        <button class="power" id="power" type="button">
+          <span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span>
+          <span>Einschalten</span>
+          <small>Startet die Firmware und den Ton. Kopfhörer oder Lautsprecher an.</small>
+        </button>
+      </div>
+      <div class="side">
+        <div class="encs" id="encs"></div>
+        <div class="btns" id="btns"></div>
+      </div>
+    </div>
+    <div class="knobs" id="knobs"></div>
+    <div class="kb" id="kb" aria-label="Tastatur"></div>
+  </div>
+
+  <div class="help">
+    <div class="card">
+      <h2>So geht's</h2>
+      <p><b>PLAY</b> startet den Sequencer, <b>REC</b> ist <b>Bang</b>: neue Akkordfolge, neuer Rhythmus, neuer Klang, alles in der Skala. <b>SEL</b> holt den Stand vor dem letzten Bang zurück.</p>
+      <p>Die Seitentasten wechseln die Seite, nochmal drücken blättert weiter (1/4, 2/4 …). K1 bis K4 stellen die vier Werte unten am Bildschirm.</p>
+      <p>PRESETS blättert durch 6 Werkspresets und 8 eigene Plätze, SAVE speichert. Die eigenen Plätze bleiben in diesem Browser.</p>
+    </div>
+    <div class="card">
+      <h2>Tasten am Rechner</h2>
+      <dl>
+        <dt>Z S X D C … /</dt><dd>Keyboard ab F3 (die Buchstaben stehen auf den Tasten)</dd>
+        <dt><kbd>Leertaste</kbd></dt><dd>PLAY</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Bang (REC)</dd>
+        <dt><kbd>⌫</kbd></dt><dd>Zurück (SEL)</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>PRESETS</dd>
+        <dt>Drehregler</dt><dd>ziehen (hoch/runter), Mausrad, oder anklicken und Pfeiltasten</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Was hier läuft</h2>
+      <p>Derselbe C-Code wie auf dem FM-1 (nur Ganzzahl-Rechnung, 44,1 kHz), mit clang nach WebAssembly übersetzt. Nur Tasten, Bildschirm und Speicher sind hier nachgebildet.</p>
+      <p>Die CPU-Anzeige bleibt im Browser bei 0 %: Die Auslastung misst nur das echte Gerät.</p>
+    </div>
+  </div>
+  <p class="foot">Anordnung der Bedienelemente schematisch. Bang Poly ist eine Fan-Firmware auf Basis von Dinghy (GPL-3.0), nicht von M-Vave.</p>
+</div>
+
+<script>
+'use strict';
+const WASM_B64='/*@WASM@*/';
+
+/* ===== the FM-1 host: runs the WebAssembly firmware (in the audio thread, or here as a fallback) ===== */
+const HOST_SRC=`class FM1Host{
+  constructor(bytes,outRate,store){
+    this.m=new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports;
+    if(store){const p=this.m.web_store(),n=this.m.web_store_size();if(store.length===n)new Uint8Array(this.m.memory.buffer,p,n).set(store)}
+    this.m.web_init();
+    this.gen=this.m.web_store_gen();
+    this.ratio=44100/outRate;this.pos=0;this.pL=0;this.pR=0;this.msAcc=0;
+    this.blk=new Float32Array(512);this.fill();
+  }
+  fill(){                                       // one block of 256 frames: the main loop's milliseconds, then the audio interrupt
+    this.msAcc+=256000;const ms=Math.floor(this.msAcc/44100);this.msAcc-=ms*44100;
+    this.m.web_step(ms);this.m.web_audio();
+    const o=new Int32Array(this.m.memory.buffer,this.m.web_out(),512),b=this.blk;
+    for(let i=0;i<512;i++)b[i]=o[i]/32768;
+  }
+  render(L,R,n){
+    const r=this.ratio,b=this.blk;
+    for(let i=0;i<n;i++){
+      while(this.pos>=255){this.pL=b[510];this.pR=b[511];this.fill();this.pos-=256}
+      const k=Math.floor(this.pos),f=this.pos-k;
+      const aL=k<0?this.pL:b[2*k],aR=k<0?this.pR:b[2*k+1],bL=b[2*k+2],bR=b[2*k+3];
+      L[i]=aL+(bL-aL)*f;R[i]=aR+(bR-aR)*f;this.pos+=r;
+    }
+  }
+  msg(d){const m=this.m;
+    if(d.t==='keys')m.web_keys(d.m>>>0);
+    else if(d.t==='btn')m.web_btn(d.id,d.down?1:0);
+    else if(d.t==='turn')m.web_turn(d.e,d.n|0);
+  }
+  ui(){const m=this.m,u={leds:m.web_leds()>>>0,ledsHi:m.web_leds_hi()>>>0,glow:m.web_glow()>>>0,glowHi:m.web_glow_hi()>>>0};
+    if(m.web_fb_dirty())u.fb=new Uint16Array(m.memory.buffer,m.web_fb(),57600).slice();
+    const g=m.web_store_gen();if(g!==this.gen){this.gen=g;u.store=new Uint8Array(m.memory.buffer,m.web_store(),m.web_store_size()).slice()}
+    return u;
+  }
+}`;
+const WORKLET=HOST_SRC+`
+class P extends AudioWorkletProcessor{
+  constructor(o){super();const d=o.processorOptions;this.t=0;
+    try{this.h=new FM1Host(d.wasm,sampleRate,d.store)}catch(e){this.port.postMessage({err:String(e)});this.h=null}
+    this.port.onmessage=e=>{if(this.h)this.h.msg(e.data)}}
+  process(ins,outs){const o=outs[0];if(!this.h||!o||!o[0])return true;
+    this.h.render(o[0],o[1]||o[0],o[0].length);this.t+=o[0].length;
+    if(this.t>=1280){this.t=0;const u=this.h.ui();this.port.postMessage(u,u.fb?[u.fb.buffer]:[])}
+    return true}
+}
+registerProcessor('fm1-bang',P);`;
+
+/* ===== the panel ===== */
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v)}for(const c of kids)if(c!=null)e.append(c);return e}
+let send=()=>{},ctx=null,gain=null,running=false;
+
+/* buttons: id = the firmware's BTN_ number (platform.c, FM-1) */
+const BTNS=[[0,'OCT-','Oktave −'],[1,'OCT+','Oktave +'],[2,'FX','Effekte'],[3,'SEL','Zurück'],[4,'ENV','Hüllkurve'],[5,'LFO','LFO'],[6,'EDIT','Klang'],
+            [7,'GLO','Global'],[8,'HOME','Akkorde'],[9,'SAVE','Speichern'],[10,'ARP','Spielart'],[11,'SEQ','Rhythmus'],[12,'PLAY','Start/Stop'],[13,'REC','Bang']];
+const BEL={};
+for(const [id,name,role] of BTNS){
+  const b=h('button',{type:'button',class:id===13?'bang':null,'aria-label':name+': '+role},name);
+  const down=e=>{e.preventDefault();b.classList.add('down');send({t:'btn',id,down:1})},up=()=>{if(!b.classList.contains('down'))return;b.classList.remove('down');send({t:'btn',id,down:0})};
+  b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointerleave',up);b.addEventListener('pointercancel',up);
+  b.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.stopPropagation();e.preventDefault();down(e)}});
+  b.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' '){e.stopPropagation();up()}});
+  BEL[id]=b;$('#btns').append(h('div',{class:'b'},b,h('span',{class:'r'},role)));
+}
+/* encoders: id = ENC_ number (SELECT 0, ALGORITHM 1, K1..K4 2..5, PRESETS 6) */
+function encoder(id,label,role,big){
+  const k=h('div',{class:'k'+(big?' big':''),tabindex:0,role:'slider','aria-label':label+(role?': '+role:'')});let ang=0,acc=0,y0=null;
+  const turn=n=>{if(!n)return;ang+=n*18;k.style.setProperty('--a',ang+'deg');send({t:'turn',e:id,n})};
+  k.addEventListener('pointerdown',e=>{y0=e.clientY;acc=0;k.setPointerCapture(e.pointerId)});
+  k.addEventListener('pointermove',e=>{if(y0==null)return;acc+=(y0-e.clientY);y0=e.clientY;const n=Math.trunc(acc/10);if(n){acc-=n*10;turn(n)}});
+  k.addEventListener('pointerup',()=>{y0=null});k.addEventListener('pointercancel',()=>{y0=null});
+  let wacc=0;k.addEventListener('wheel',e=>{e.preventDefault();wacc+=-e.deltaY;const n=Math.trunc(wacc/50);if(n){wacc-=n*50;turn(Math.max(-4,Math.min(4,n)))}},{passive:false});
+  k.addEventListener('keydown',e=>{const m={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(m){e.preventDefault();e.stopPropagation();turn(m)}});
+  return h('div',{class:'enc'},k,h('span',{class:'l'},label),h('span',{class:'r'},role||''));
+}
+$('#encs').append(encoder(0,'Select','Cursor · Cutoff',true),encoder(1,'Algorithm','Akkord · Pos',true),encoder(6,'Presets','',true));
+const mv=h('input',{type:'range',min:0,max:100,value:70,'aria-label':'Master-Lautstärke'});
+mv.addEventListener('input',()=>{if(gain)gain.gain.value=(mv.value/100)**2});
+$('#encs').append(h('div',{class:'mvol'},mv,h('span',{class:'enc'},h('span',{class:'l'},'Master'))));
+for(let i=0;i<4;i++)$('#knobs').append(encoder(2+i,'K'+(i+1),''));
+
+/* the keybed: 27 keys, F3..G5; bit k of the mask = key k */
+const PC=['KeyZ','KeyS','KeyX','KeyD','KeyC','KeyF','KeyV','KeyB','KeyH','KeyN','KeyJ','KeyM','Comma','KeyL','Period','Semicolon','Slash',
+          'KeyQ','KeyW','KeyE','Digit4','KeyR','Digit5','KeyT','KeyY','Digit7','KeyU'];
+const PCL={Comma:',',Period:'.',Semicolon:';',Slash:'/'};
+const KEYS=[];let mask=0,pmask=0,kmask=0;
+{const kb=$('#kb'),blackOf=s=>[1,3,6,8,10].includes((s+5)%12);let wi=0;const nW=16;
+  for(let k=0;k<27;k++){const bl=blackOf(k),code=PC[k],lab=PCL[code]||code.replace(/^Key|^Digit/,'');
+    const el=h('div',{class:bl?'bk':'w'},h('span',{class:'led'}),h('span',{class:'pc'},lab));
+    if(bl){el.style.left=`calc(${wi/nW*100}% - ${100/nW*0.32}%)`;el.style.width=`${100/nW*0.64}%`}else{el.style.left=`${wi/nW*100}%`;el.style.width=`${100/nW}%`;wi++}
+    el.dataset.k=k;KEYS.push(el);kb.append(el)}
+  const ptr=new Map();
+  const upd=()=>{let m=0;for(const k of ptr.values())if(k>=0)m|=1<<k;pmask=m;pushMask()};
+  const keyAt=(x,y)=>{const e=document.elementFromPoint(x,y);const t=e&&e.closest('.kb [data-k]');return t?+t.dataset.k:-1};
+  kb.addEventListener('pointerdown',e=>{e.preventDefault();kb.setPointerCapture(e.pointerId);ptr.set(e.pointerId,keyAt(e.clientX,e.clientY));upd()});
+  kb.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const k=keyAt(e.clientX,e.clientY);if(k!==ptr.get(e.pointerId)){ptr.set(e.pointerId,k);upd()}});
+  const end=e=>{ptr.delete(e.pointerId);upd()};kb.addEventListener('pointerup',end);kb.addEventListener('pointercancel',end);
+}
+function pushMask(){const m=(pmask|kmask)>>>0;if(m!==mask){mask=m;send({t:'keys',m});KEYS.forEach((el,k)=>el.classList.toggle('on',!!(m>>k&1)))}}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest&&e.target.closest('input,select,textarea'))return;
+  const k=PC.indexOf(e.code);
+  if(k>=0){e.preventDefault();if(!e.repeat){kmask|=1<<k;pushMask()}return}
+  const tap=id=>{e.preventDefault();if(e.repeat)return;BEL[id].classList.add('down');send({t:'btn',id,down:1});setTimeout(()=>{BEL[id].classList.remove('down');send({t:'btn',id,down:0})},90)};
+  if(e.code==='Space')tap(12);else if(e.key==='Enter')tap(13);else if(e.key==='Backspace')tap(3);
+  else if(e.key==='ArrowLeft'){e.preventDefault();send({t:'turn',e:6,n:-1})}else if(e.key==='ArrowRight'){e.preventDefault();send({t:'turn',e:6,n:1})}
+});
+addEventListener('keyup',e=>{const k=PC.indexOf(e.code);if(k>=0){kmask&=~(1<<k);pushMask()}});
+addEventListener('blur',()=>{kmask=0;pushMask()});
+
+/* the screen: RGB565 -> canvas */
+const lcd=$('#lcd'),g2=lcd.getContext('2d'),img=g2.createImageData(240,240);
+function drawFB(fb){const d=img.data;for(let i=0,j=0;i<57600;i++,j+=4){const c=fb[i];d[j]=(c>>11)*255/31;d[j+1]=(c>>5&63)*255/63;d[j+2]=(c&31)*255/31;d[j+3]=255}g2.putImageData(img,0,0)}
+g2.fillStyle='#000';g2.fillRect(0,0,240,240);g2.fillStyle='#40c8b2';g2.font='600 22px "Barlow Condensed",sans-serif';g2.textAlign='center';g2.fillText('BANG POLY',120,112);
+g2.fillStyle='#5f626a';g2.font='12px "IBM Plex Mono",monospace';g2.fillText('FM-1 · WebAssembly',120,134);
+
+function onUI(u){
+  if(u.err){$('#st').textContent='Fehler: '+u.err;return}
+  if(u.fb)drawFB(u.fb);
+  for(const [id] of BTNS)BEL[id].classList.toggle('lit',!!(u.leds>>>id&1));
+  for(let k=0;k<27;k++){const b=14+k,lit=b<32?u.leds>>>b&1:u.ledsHi>>>(b-32)&1,gl=b<32?u.glow>>>b&1:u.glowHi>>>(b-32)&1;
+    KEYS[k].classList.toggle('lit',!!lit);KEYS[k].classList.toggle('glow',!!gl&&!lit)}
+  if(u.store)saveStore(u.store);
+}
+const LS='bangpoly-fm1-store';
+function loadStore(){try{const s=localStorage.getItem(LS);if(!s)return null;const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}catch(e){return null}}
+function saveStore(a){try{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));localStorage.setItem(LS,btoa(s))}catch(e){}}
+function wasmBytes(){const b=atob(WASM_B64),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
+
+async function power(){
+  if(running)return;running=true;$('#power').hidden=true;$('#st').textContent='startet …';
+  const AC=window.AudioContext||window.webkitAudioContext;
+  try{ctx=new AC({sampleRate:44100,latencyHint:'interactive'})}catch(e){ctx=new AC()}
+  gain=ctx.createGain();gain.gain.value=(mv.value/100)**2;gain.connect(ctx.destination);
+  const an=ctx.createAnalyser();an.fftSize=2048;gain.connect(an);window.__fm1={ctx,an,send:m=>send(m)};
+  const bytes=wasmBytes(),store=loadStore();
+  try{
+    if(!ctx.audioWorklet)throw new Error('kein AudioWorklet');
+    const url=URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'}));
+    await ctx.audioWorklet.addModule(url);
+    const node=new AudioWorkletNode(ctx,'fm1-bang',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{wasm:bytes.buffer,store}});
+    node.port.onmessage=e=>onUI(e.data);node.connect(gain);send=m=>node.port.postMessage(m);
+  }catch(err){                                  // fallback: the firmware on this thread
+    const Host=new Function(HOST_SRC+';return FM1Host')();const host=new Host(bytes,ctx.sampleRate,store);
+    const sp=ctx.createScriptProcessor(1024,0,2);let t=0;
+    sp.onaudioprocess=e=>{const b=e.outputBuffer;host.render(b.getChannelData(0),b.getChannelData(1),b.length);t+=b.length;if(t>=1280){t=0;onUI(host.ui())}};
+    sp.connect(gain);send=m=>host.msg(m);
+  }
+  await ctx.resume();
+  $('#st').textContent='läuft · '+ctx.sampleRate+' Hz';$('#st').classList.add('on');
+  pushMask();
+}
+$('#power').addEventListener('click',power);
+document.addEventListener('visibilitychange',()=>{if(ctx&&!document.hidden)ctx.resume()});
+</script>

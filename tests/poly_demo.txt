@@ -1,0 +1,32 @@
+# Bang Poly on a computer: PLAY, the factory presets, Bang, the pages. Buttons: 12 PLAY, 13 REC (Bang), 3 SEL (back),
+# 8 HOME, 10 ARP, 11 SEQ, 6 EDIT, 4 ENV, 5 LFO, 2 FX, 7 GLO; encoders 0 SELECT, 1 ALGORITHM, 2..5 K1..K4, 6 PRESETS
+300 shot
+500 btn 12
+3000 shot
+8000 enc 6 1
+8100 shot
+14000 enc 6 1
+20000 enc 6 1
+20100 btn 11
+21000 shot
+26000 enc 6 1
+26100 btn 6
+26200 btn 6
+26300 btn 6
+27000 shot
+32000 btn 13
+32100 shot
+32200 btn 8
+33000 shot
+38000 btn 13
+44000 btn 13
+44500 btn 2
+44600 enc 2 10
+45000 shot
+50000 btn 3
+50500 shot
+51000 keys 0x91
+52000 keys 0
+52500 shot
+53000 btn 12
+56000 end

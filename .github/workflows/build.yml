@@ -1,5 +1,5 @@
-# Bang Mono: every push builds the FM-1 package. Download it from the run's page (Actions -> the run -> Artifacts:
-# bang-mono-fwsc) and install it on the FM-1. The toolchain and the SDK come as in release.yml (Dinghy's).
+# Bang Poly: every push builds the FM-1 package. Download it from the run's page (Actions -> the run -> Artifacts:
+# bang-poly-fwsc) and install it on the FM-1. The toolchain and the SDK come as in release.yml (Dinghy's).
 name: build
 
 on:
@@ -20,8 +20,10 @@ jobs:
       - name: Python packages
         run: python3 -m pip install Pillow
 
-      - name: Tables (tools/gen_mono_tables.py)
-        run: python3 tools/gen_mono_tables.py
+      - name: Tables (tools/gen_mono_tables.py, tools/gen_poly_tables.py)
+        run: |
+          python3 tools/gen_mono_tables.py
+          python3 tools/gen_poly_tables.py
 
       - name: JieLi toolchain (pkgman.jieliapp.com)
         run: sh tools/get_toolchain.sh
@@ -40,20 +42,28 @@ jobs:
         run: |
           sh build.sh
           V=$(git rev-parse --short HEAD)
-          cp build/dinghy.fwsc "build/bang-mono-$V.fwsc"
+          cp build/dinghy.fwsc "build/bang-poly-$V.fwsc"
           ls -l build/*.fwsc
 
-      - name: The sound and the screen on a computer (tests/bang_measure.txt)
+      - name: The sound and the screen on a computer (tests/poly_demo.txt)
         run: |
           mkdir -p build/host
-          cc -O2 -Wall -Wno-unused-function -DDINGHY_HOST -DAPP_VER='"host"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
+          cc -O2 -Wall -Wno-unused-function -Wno-missing-field-initializers -DDINGHY_HOST -DAPP_VER='"host"' -Ifirmware/hal -Ifirmware/src -Ifirmware/gen \
              -o build/host/bang firmware/src/dinghy.c
-          build/host/bang build/host/bang tests/bang_measure.txt
+          build/host/bang build/host/bang tests/poly_demo.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bang-mono-fwsc
-          path: build/bang-mono-*.fwsc
+          name: bang-poly-fwsc
+          path: build/bang-poly-*.fwsc
+
+      - name: The FM-1 in a browser (web/build.sh)
+        run: sudo apt-get install -y -qq lld >/dev/null && sh web/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-emulator
+          path: web/emulator-built.html
 
       - uses: actions/upload-artifact@v4
         with:
