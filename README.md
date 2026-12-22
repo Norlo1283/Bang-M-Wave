@@ -17,7 +17,8 @@ Every push builds on GitHub: *Actions* -> the latest run -> *Artifacts* -> `bang
 | Control | Bang Poly |
 |---|---|
 | PLAY | start / stop |
-| REC | Bang |
+| REC | record: a key sets the chord (playing: the current one; stopped: the one under the cursor) |
+| GLO | BANG page first (K1 right: Bang, left: back), again: GLOBAL |
 | SEL | back (before the last Bang) |
 | HOME ARP SEQ EDIT ENV LFO FX GLO | pages; again: next part |
 | K1..K4 | the four values on the screen |

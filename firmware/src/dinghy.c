@@ -6,7 +6,10 @@
  * The engine is firmware/src/poly.h.
  *
  *   PLAY        start / stop
- *   REC         BANG: roll a new progression, rhythm, way of playing, sound and effects
+ *   GLO         BANG first (K1 turned right: roll a new progression, rhythm, way of playing, sound and
+ *               effects; left: back), pressed again: GLOBAL
+ *   REC         record (lit): a key sets the chord: running, the chord playing now; stopped, the chord under
+ *               the cursor, and the cursor moves on. The key's note becomes the chord's root (in the scale).
  *   SEL         back: the state before the last Bang (8 deep)
  *   HOME ARP SEQ EDIT ENV LFO FX GLO   the pages; pressed again: the page's next part
  *   K1..K4      the four values on the screen
@@ -43,7 +46,7 @@ static uint32_t nhist, hist_w;
 static uint8_t user_ok[NUSER];
 static int32_t psel;                            /* the preset shown: 0..5 factory, 6..13 your own */
 static uint32_t mutation = 819, bang_scale;     /* Bang: how much (Q10), the scale too */
-static uint32_t bang_flash, msg_until;
+static uint32_t bang_flash, msg_until, rec_on;
 static char msg[32];
 
 /* ---- scales and chords (the prototype's) */
@@ -362,7 +365,7 @@ static void preset_save(void)
 }
 
 /* ---- the pages */
-enum { S_BPM = 128, S_ROOT, S_SCALE, S_PLEN, S_TLEN, S_MUT, S_BSCALE, S_LFORATE, S_NONE };
+enum { S_BPM = 128, S_ROOT, S_SCALE, S_PLEN, S_TLEN, S_MUT, S_BSCALE, S_LFORATE, S_BANG, S_NONE };
 #define DK(x) (64 + (x))
 typedef struct { const char *title; uint8_t k[4]; const char *lab[4]; } sub_t;
 typedef struct { const char *name; uint8_t btn, nsub; sub_t sub[4]; } page_t;
@@ -385,8 +388,8 @@ static const page_t PAGES[NPAGE] = {
                             {"DELAY 2", {P_DMOD, DK(D_DLYMODE), DK(D_DLYPING), S_NONE}, {"Mod", "Modus", "Ping", ""}},
                             {"HALL", {P_RSEND, P_RSIZE, P_RDAMP, P_RRESO}, {"Send", "Groesse", "Daempf", "Pl/Res"}},
                             {"HALL 2", {P_RMOD, P_RFB, DK(D_REVMODE), S_NONE}, {"Mod", "Eigenr", "Modus", ""}}}},
-    {"GLOBAL", BTN_GLO, 2, {{"GLOBAL", {S_BPM, S_ROOT, S_SCALE, DK(D_VOICES)}, {"Tempo", "Grundt", "Skala", "Stimmen"}},
-                            {"BANG", {S_MUT, S_BSCALE, S_NONE, S_NONE}, {"Mutat.", "Skala", "", ""}}}},
+    {"BANG", BTN_GLO, 2, {{"BANG", {S_BANG, S_MUT, S_BSCALE, S_NONE}, {"Wurf", "Mutat.", "Skala", ""}},
+                          {"GLOBAL", {S_BPM, S_ROOT, S_SCALE, DK(D_VOICES)}, {"Tempo", "Grundt", "Skala", "Stimmen"}}}},
 };
 static const uint8_t DMIN[ND] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0};
 static const uint8_t DMAX[ND] = {3, 3, 5, 3, 2, 1, 4, 3, 3, 2, 6, 5, 1, 8, 5, 5, 1, 1, 1};
@@ -467,6 +470,7 @@ static uint32_t slot_val(uint32_t k, char *s)
     case S_TLEN: num(p, cur.tlen); return ((uint32_t)cur.tlen - 1u) * 1023u / 15u;
     case S_MUT: fmt_pct(p, mutation); return mutation;
     case S_BSCALE: put(p, bang_scale ? "an" : "aus"); return bang_scale ? 1023u : 0u;
+    case S_BANG: put(p, "<  >"); return 0;
     }
     return 0;
 }
@@ -514,6 +518,13 @@ static void turn(uint32_t k, int32_t e)
     case S_TLEN: cur.tlen = (uint8_t)clampi(cur.tlen + (e > 0 ? 1 : -1), 1, 16); break;
     case S_MUT: mutation = (uint32_t)clampi((int32_t)mutation + e * 51, 0, 1023); return;
     case S_BSCALE: bang_scale = e > 0; return;
+    case S_BANG: {                              /* right: Bang, left: back; one per turn (300 ms) */
+        static uint32_t t_last;
+        if (fm1_ms - t_last < 300u) { t_last = fm1_ms; return; }
+        t_last = fm1_ms;
+        if (e > 0) bang(); else if (nhist) { undo(); say("Zurueck", 0); } else say("Nichts zum Zurueckholen", 0);
+        return;
+    }
     }
     song_dirty = 1;
 }
@@ -549,7 +560,7 @@ static void draw_chords(int32_t ci)
         chord_name(cur.prog[i], cur.par.d[D_TYPE], nm);
         if ((int32_t)i == ci) cv_rect(x + 2, y + 2, 56, 21, C_ACC);
         else cv_rect(x + 2, y + 2, 56, 21, C_DGREY);
-        if (page == PG_HOME && (int32_t)i == cursor) { cv_line(x + 2, y + 2, x + 57, y + 2, C_WHITE); cv_line(x + 2, y + 22, x + 57, y + 22, C_WHITE); cv_line(x + 2, y + 2, x + 2, y + 22, C_WHITE); cv_line(x + 57, y + 2, x + 57, y + 22, C_WHITE); }
+        if ((page == PG_HOME || (rec_on && !p_play)) && (int32_t)i == cursor) { cv_line(x + 2, y + 2, x + 57, y + 2, C_WHITE); cv_line(x + 2, y + 22, x + 57, y + 22, C_WHITE); cv_line(x + 2, y + 2, x + 2, y + 22, C_WHITE); cv_line(x + 57, y + 2, x + 57, y + 22, C_WHITE); }
         cv_text(x + 30 - text_w(&FONT_S, nm) / 2, y + 5, &FONT_S, nm, (int32_t)i == ci ? C_BLACK : C_WHITE);
     }
     cv_blit(0, 20);
@@ -625,7 +636,7 @@ static void draw_status(void)
         put(p, psel >= PT_NFACT && !user_ok[psel - PT_NFACT] ? "(leer)" : cur.name);
         cv_text(4, 4, &FONT_S, s, C_WHITE);
     }
-    put(s, page == PG_HOME ? "SELECT Cursor  ALGO Akkord" : page == PG_SEQ ? "SELECT Schritt ALGO Wert" : "SELECT Cutoff  ALGO Pos");
+    put(s, page == PG_GLO && sub == 0 ? "K1 > Bang   K1 < zurueck" : page == PG_HOME ? "SELECT Cursor  ALGO Akkord" : page == PG_SEQ ? "SELECT Schritt ALGO Wert" : "SELECT Cutoff  ALGO Pos");
     cv_text(4, 20, &FONT_S, s, C_GREY);
     cv_blit(0, 204);
 }
@@ -692,11 +703,26 @@ static void app_loop(void)
         uint32_t note = (uint32_t)(53 + 12 * oct + (int32_t)k);
         if ((down | up) >> k & 1u) { kq[kq_w & 31u][0] = (uint8_t)note; kq[kq_w & 31u][1] = (uint8_t)(down >> k & 1u); kq_w++; }
     }
+    if (rec_on && down) {                       /* record: the lowest new key -> a chord root in the scale */
+        const scale_t *sc = &SCALES[cur.scale % 12u];
+        int32_t note = 0, semi, dg = 0, j, at;
+        char nm[12];
+        for (k = 0; k < 27u; k++) if (down >> k & 1u) { note = 53 + 12 * oct + (int32_t)k; break; }
+        semi = imod(note - (int32_t)cur.root, 12);
+        for (j = 0; j < sc->n; j++) if (sc->iv[j] <= semi) dg = j;   /* (not in the scale: the degree below) */
+        at = p_play && ui_ci >= 0 ? ui_ci : cursor;
+        if (at >= (int32_t)cur.nprog) at = 0;
+        cur.prog[at] = (uint8_t)dg;
+        song_dirty = 1;
+        if (!p_play) cursor = (cursor + 1) % (int32_t)cur.nprog;
+        chord_name(dg, cur.par.d[D_TYPE], nm);
+        say("Aufnahme: ", nm);
+    }
 
     /* the buttons */
     b = fm1_input_edges(&rel);
     if (b & (1u << BTN_PLAY)) p_cmd = p_play ? 2u : 1u;
-    if (b & (1u << BTN_REC)) bang();
+    if (b & (1u << BTN_REC)) { rec_on = !rec_on; say(rec_on ? "Aufnahme an" : "Aufnahme aus", 0); }
     if (b & (1u << BTN_SEL)) { if (nhist) { undo(); say("Zurueck", 0); } else say("Nichts zum Zurueckholen", 0); }
     if (b & (1u << BTN_SAVE)) preset_save();
     if (b & (1u << BTN_OCT_DOWN) && oct > -2) oct--;
@@ -729,7 +755,7 @@ static void app_loop(void)
 
     /* the LEDs */
     fm1_led_key(BTN_PLAY, p_play && (ui_ticks & 3u) < 2u);
-    fm1_led_key(BTN_REC, fm1_ms < bang_flash);
+    fm1_led_key(BTN_REC, rec_on);
     fm1_led_key(BTN_SEL, nhist > 0u);
     for (k = 0; k < NPAGE; k++) fm1_led_key(PAGES[k].btn, (int32_t)k == page);
     fm1_led_key(BTN_OCT_DOWN, oct < 0);
@@ -738,7 +764,7 @@ static void app_loop(void)
     /* the screen: only what changed */
     h = (uint32_t)page << 8 ^ (uint32_t)sub << 4 ^ (uint32_t)cur.bpm << 12 ^ p_play << 20 ^ (fm1_ms < bang_flash) << 21;
     if (h != drawn_hdr) { drawn_hdr = h; draw_header((int32_t)p_play, fm1_ms < bang_flash); }
-    h = hash_str((uint32_t)ci * 7u ^ (uint32_t)cursor << 8 ^ (uint32_t)(page == PG_HOME) << 12 ^ cur.nprog << 16 ^ cur.par.d[D_TYPE] << 20 ^ cur.root << 24 ^ cur.scale << 28, (const char *)cur.prog);
+    h = hash_str((uint32_t)ci * 7u ^ (uint32_t)cursor << 8 ^ (uint32_t)(page == PG_HOME || (rec_on && !p_play)) << 12 ^ cur.nprog << 16 ^ cur.par.d[D_TYPE] << 20 ^ cur.root << 24 ^ cur.scale << 28, (const char *)cur.prog);
     for (k = 0; k < 8u; k++) h = h * 13u + cur.prog[k];
     if (h != drawn_ch) { drawn_ch = h; draw_chords(ci); }
     if (fm1_ms - t_mid >= 30u) {                /* the keyboard / the steps: at most ~30 a second */
@@ -771,7 +797,7 @@ static void app_loop(void)
     for (k = 0; k < 4u; k++) { char s[16]; h = hash_str(h * 7u + slot_val(sb->k[k], s), s); }
     h ^= (uint32_t)page << 24 ^ (uint32_t)sub << 28;
     if (h != drawn_kn) { drawn_kn = h; draw_knobs(); }
-    h = hash_str((uint32_t)psel ^ (fm1_ms < msg_until) << 8 ^ (uint32_t)page << 12, fm1_ms < msg_until ? msg : cur.name);
+    h = hash_str((uint32_t)psel ^ (fm1_ms < msg_until) << 8 ^ (uint32_t)page << 12 ^ (uint32_t)sub << 20, fm1_ms < msg_until ? msg : cur.name);
     if (h != drawn_st) { drawn_st = h; draw_status(); drawn_cpu = ~0u; }
     {
         static uint32_t t_peak;

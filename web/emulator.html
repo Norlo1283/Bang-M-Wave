@@ -135,7 +135,7 @@ kbd{font:500 11px var(--f-mono);background:#24262b;border:1px solid #34373e;bord
   <div class="help">
     <div class="card">
       <h2>So geht's</h2>
-      <p><b>▶</b> startet den Sequencer, <b>○ (REC)</b> ist <b>Bang</b>: neue Akkordfolge, neuer Rhythmus, neuer Klang, alles in der Skala. <b>SEL</b> holt den Stand vor dem letzten Bang zurück.</p>
+      <p><b>▶</b> startet den Sequencer. <b>Bang</b> ist auf <b>GLO</b>: KNOB 1 nach rechts würfelt neue Akkorde, Rhythmus und Klang (alles in der Skala), nach links geht's zurück. <b>SEL</b> holt auch den Stand vor dem letzten Bang.</p><p><b>○ (REC)</b> nimmt auf: Eine Taste setzt den Akkord. Läuft der Sequencer, den gerade spielenden, sonst den unter dem Cursor (der dann weiterspringt).</p>
       <p>KNOB 1 bis 4 stellen die vier Werte unten am Bildschirm. PRESETS blättert durch 6 Werkspresets und 8 eigene Plätze, SAVE speichert (bleibt in diesem Browser).</p>
     </div>
     <div class="card">
@@ -143,7 +143,7 @@ kbd{font:500 11px var(--f-mono);background:#24262b;border:1px solid #34373e;bord
       <dl>
         <dt>Z S X D C … /</dt><dd>Keyboard ab F3 (Buchstaben stehen auf den Tasten)</dd>
         <dt><kbd>Leertaste</kbd></dt><dd>PLAY</dd>
-        <dt><kbd>Enter</kbd></dt><dd>Bang (REC)</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Aufnahme (REC)</dd>
         <dt><kbd>⌫</kbd></dt><dd>Zurück (SEL)</dd>
         <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>PRESETS</dd>
         <dt>Regler</dt><dd>ziehen (hoch/runter), Mausrad, oder anklicken und Pfeiltasten</dd>
@@ -232,12 +232,12 @@ function button(id,text,role,x,y,w,hgt,cls,col){
   BEL[id]=b;BTNS.push([id]);return b;
 }
 const BX=[381,458,535,612,689,766];
-button(11,'SEQ','Rhythmus',BX[0],212,60,30);button(7,'GLO','Global',BX[1],212,60,30);button(9,'SAVE','Speichern',BX[2],212,60,30);
+button(11,'SEQ','Rhythmus',BX[0],212,60,30);button(7,'GLO','Bang · Global',BX[1],212,60,30);button(9,'SAVE','Speichern',BX[2],212,60,30);
 const COL={FX:['#3c5f86','#2f4b6b'],SEL:['#6b6448','#55503a'],ENV:['#3f6553','#325143'],LFO:['#3c6670','#30525a'],ARP:['#7c4a37','#633b2c'],EDIT:['#56496f','#453a59']};
 [[2,'FX','Effekte'],[3,'SEL','Zurück'],[4,'ENV','Hüllkurve'],[5,'LFO','LFO'],[10,'ARP','Spielart'],[6,'EDIT','Klang']].forEach(([id,t,r],i)=>button(id,t,r,BX[i],252,60,30,'',COL[t]));
 button(8,'','Akkorde (HOME)',27,180,36,36,'round').append(h('span',{class:'t',style:'position:static;font-size:15px'},'⌂'));
 label('HOME',13,222,64,'cap');
-[[0,'−','Oktave −'],[1,'+','Oktave +'],[13,'○','Bang (REC)'],[12,'▶','Start/Stop (PLAY)']].forEach(([id,t,r],i)=>{const b=button(id,t,r,46+i*68,446,54,54,'tp'+(id===13?' rec':''));if(id===12)b.style.color='#5fd39a';if(id===13)b.style.color='#e8a2a5'});
+[[0,'−','Oktave −'],[1,'+','Oktave +'],[13,'○','Aufnahme (REC)'],[12,'▶','Start/Stop (PLAY)']].forEach(([id,t,r],i)=>{const b=button(id,t,r,46+i*68,446,54,54,'tp'+(id===13?' rec':''));if(id===12)b.style.color='#5fd39a';if(id===13)b.style.color='#e8a2a5'});
 
 
 /* encoders: id = ENC_ number (SELECT 0, ALGORITHM 1, K1..K4 2..5, PRESETS 6) */
@@ -255,7 +255,7 @@ function encoder(id,name,x,y,d,big){
 encoder(6,'Presets',785,82,78,true);label('PRESETS',745,134,80);
 encoder(0,'Select',112,372,58);label('SELECT',148,366,60).style.textAlign='left';
 encoder(1,'Algorithm',236,372,58);label('ALGO',272,366,50).style.textAlign='left';
-label('Encoder · Oktave · Bang · Play',28,540,304,'cap');
+label('Encoder · Oktave · Aufnahme · Play',28,540,304,'cap');
 
 /* MASTER: the volume (a knob that is a fader here) */
 let vol=0.7;
@@ -270,9 +270,9 @@ let vol=0.7;
   show();label('MASTER',5,98,80)}
 
 /* the page guide (top right, where other devices have pads) */
-const PG=[[8,'HOME','Akkorde'],[10,'ARP','Spielart'],[11,'SEQ','Rhythmus'],[6,'EDIT','Klang · FM · Filter'],[4,'ENV','Hüllkurve'],[5,'LFO','LFO · Zufall'],[2,'FX','Delay · Hall'],[7,'GLO','Tempo · Skala · Bang']];
+const PG=[[8,'HOME','Akkorde'],[10,'ARP','Spielart'],[11,'SEQ','Rhythmus'],[6,'EDIT','Klang · FM · Filter'],[4,'ENV','Hüllkurve'],[5,'LFO','LFO · Zufall'],[2,'FX','Delay · Hall'],[7,'GLO','Bang · Tempo · Skala']];
 const PGD={};for(const [id,b,t] of PG){const dd=h('dd',{},t);PGD[id]=dd;$('#pages').append(h('dt',{},b),dd)}
-for(const [id,b,t] of [[13,'REC','Bang'],[3,'SEL','zurück']]){$('#pages').append(h('dt',{},b),h('dd',{},t))}
+for(const [id,b,t] of [[13,'REC','Aufnahme'],[3,'SEL','zurück']]){$('#pages').append(h('dt',{},b),h('dd',{},t))}
 
 /* the keybed: 27 keys, F3..G5; bit k of the mask = key k */
 const PC=['KeyZ','KeyS','KeyX','KeyD','KeyC','KeyF','KeyV','KeyB','KeyH','KeyN','KeyJ','KeyM','Comma','KeyL','Period','Semicolon','Slash',
